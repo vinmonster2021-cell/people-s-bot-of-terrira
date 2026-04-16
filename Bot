@@ -1,0 +1,52 @@
+const { Client, GatewayIntentBits } = require('discord.js');
+const fs = require('fs');
+const axios = require('axios');
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent
+  ]
+});
+
+// simple storage
+let webhooks = {};
+
+if (fs.existsSync('webhooks.json')) {
+  webhooks = JSON.parse(fs.readFileSync('webhooks.json'));
+}
+
+function save() {
+  fs.writeFileSync('webhooks.json', JSON.stringify(webhooks, null, 2));
+}
+
+client.on('messageCreate', async message => {
+  if (message.author.bot) return;
+
+  // SAVE WEBHOOK
+  if (message.content.startsWith('!addhook')) {
+    const url = message.content.split(' ')[1];
+
+    webhooks[message.guild.id] = url;
+    save();
+
+    message.reply('Webhook stored.');
+  }
+
+  // SEND VIA WEBHOOK
+  if (message.content.startsWith('!send')) {
+    const text = message.content.replace('!send ', '');
+
+    const url = webhooks[message.guild.id];
+    if (!url) return message.reply('No webhook set.');
+
+    await axios.post(url, {
+      content: text
+    });
+
+    message.reply('Sent via webhook.');
+  }
+});
+
+client.login('YOUR_BOT_TOKEN');
